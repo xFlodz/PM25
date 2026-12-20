@@ -1,0 +1,152 @@
+/* Сдержанное оформление исследовательского ГИС-приложения. */
+:root {
+    --ui-line: #dce2e7;
+    --ui-muted: #596774;
+    --ui-accent: #23557a;
+}
+
+[data-testid="stMainBlockContainer"], .block-container {
+    max-width: 1440px;
+    padding: 4.5rem 2.5rem 3rem;
+}
+
+[data-testid="stSidebar"] {
+    border-right: 1px solid var(--ui-line);
+}
+
+[data-testid="stSidebar"] [data-testid="stSidebarContent"] {
+    padding-top: 1rem;
+}
+
+[data-testid="stSidebar"] h3 {
+    font-size: 1.25rem;
+    font-weight: 650;
+    letter-spacing: -.025em;
+    padding-bottom: 0;
+}
+
+/* Заголовок начинается ниже встроенной панели Streamlit. */
+[data-testid="stMainBlockContainer"] {
+    padding-top: 4.5rem !important;
+}
+
+h1 {
+    font-size: 2rem !important;
+    font-weight: 650 !important;
+    line-height: 1.25 !important;
+    letter-spacing: -.035em;
+    padding: .2rem 0 .45rem !important;
+}
+
+h2 {
+    font-size: 1.35rem !important;
+    letter-spacing: -.018em;
+    font-weight: 600 !important;
+}
+
+h3 {
+    font-size: 1.1rem !important;
+    font-weight: 600 !important;
+}
+
+[data-testid="stCaptionContainer"] {
+    color: var(--ui-muted);
+    font-size: .82rem;
+}
+
+[data-testid="stMetric"] {
+    border-bottom: 1px solid var(--ui-line);
+    padding: .2rem 0 .7rem;
+    border-radius: 0;
+    background: transparent;
+}
+
+[data-testid="stMetricLabel"] p {
+    color: var(--ui-muted);
+    font-size: .82rem;
+}
+
+[data-testid="stMetricValue"] {
+    font-size: 1.65rem;
+    font-weight: 600;
+    letter-spacing: -.035em;
+    font-variant-numeric: tabular-nums;
+}
+
+[data-testid="stTabs"] [role="tablist"] {
+    border-bottom: 1px solid var(--ui-line);
+    gap: 1rem;
+}
+[data-testid="stTabs"] [role="tab"] {
+    font-weight: 550;
+    padding-inline: .25rem;
+}
+
+[data-testid="stButton"] button,
+[data-testid="stDownloadButton"] button,
+[data-testid="stFormSubmitButton"] button,
+[data-baseweb="select"] > div,
+[data-baseweb="input"],
+[data-testid="stExpander"] details,
+[data-testid="stForm"] {
+    border-radius: 4px !important;
+}
+
+[data-testid="stButton"] button,
+[data-testid="stDownloadButton"] button,
+[data-testid="stFormSubmitButton"] button {
+    min-height: 2.4rem;
+    font-weight: 550;
+}
+
+hr {
+    border-color: var(--ui-line) !important;
+    margin: .75rem 0 !important;
+}
+
+iframe {
+    border: 0;
+}
+
+/* Компактные таблицы качества без интерактивных элементов и вертикальной сетки. */
+[data-testid="stMarkdownContainer"] table.metric-table {
+    width: 100%;
+    border-collapse: collapse;
+    border: 0;
+    font-size: .88rem;
+    margin: 0 0 .45rem;
+}
+
+[data-testid="stMarkdownContainer"] table.metric-table th,
+[data-testid="stMarkdownContainer"] table.metric-table td {
+    border: 0;
+    border-bottom: 1px solid var(--ui-line);
+    background: transparent;
+    padding: .5rem .65rem;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+[data-testid="stMarkdownContainer"] table.metric-table th {
+    font-weight: 600;
+    color: var(--ui-muted);
+}
+
+[data-testid="stMarkdownContainer"] table.metric-table th:first-child,
+[data-testid="stMarkdownContainer"] table.metric-table td:first-child {
+    text-align: left;
+    width: 43%;
+}
+
+[data-testid="stMarkdownContainer"] table.metric-table tbody tr:last-child td {
+    border-bottom: 0;
+}
+
+@media (max-width: 760px) {
+    [data-testid="stMainBlockContainer"], .block-container {
+        padding-left: 1rem;
+        padding-right: 1rem;
+    }
+    h1 { font-size: 1.55rem !important; }
+    [data-testid="stMetricValue"] { font-size: 1.3rem; }
+}

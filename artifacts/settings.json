@@ -1,0 +1,38 @@
+{
+  "model": "Random Forest",
+  "features": [
+    "pm25",
+    "latitude",
+    "longitude",
+    "temperature",
+    "humidity",
+    "pressure",
+    "wind_speed",
+    "wind_sin",
+    "wind_cos",
+    "precipitation",
+    "neighbor_mean",
+    "neighbor_count"
+  ],
+  "lookback": 7,
+  "pm25_lower_limit": 0.0,
+  "pm25_upper_limit": 36.14929166666667,
+  "neighbor_fill": 4.773671627044678,
+  "neighbor_k": 3,
+  "idw_radius_m": 15000,
+  "idw_power": 2,
+  "bounds": [
+    55.5,
+    56.0,
+    37.5,
+    38.4
+  ],
+  "crs_metric": "EPSG:32637",
+  "start": "2022-01-01",
+  "end": "2026-11-30",
+  "test_start": "2026-01-01",
+  "weather_model": "era5",
+  "weather_grid_step_deg": 0.25,
+  "export_interpolator": "LINEAR",
+  "min_hours": 18
+}

@@ -1,0 +1,12 @@
+streamlit>=1.40,<2
+streamlit-folium>=0.24,<1
+folium>=0.18,<1
+branca>=0.8,<1
+numpy>=1.26,<2.2
+pandas>=2.2,<3
+scipy>=1.11,<2
+scikit-learn==1.6.1
+joblib>=1.4,<2
+pyproj>=3.6,<4
+requests>=2.31,<3
+tensorflow>=2.16,<2.21
