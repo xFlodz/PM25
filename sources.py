@@ -59,10 +59,8 @@ class Sources:
                     continue
                 if len(frame) > len(best):
                     best = frame
-            except (OSError, ValueError, TypeError) as exc:
-                print(f'Локальный архив пропущен: {path.name}: {exc}', flush=True)
-        if not best.empty:
-            print(f'В архиве блокнота найдено {len(best)} ранее полученных строк датчик–дата.', flush=True)
+            except (OSError, ValueError, TypeError):
+                continue
         return best
 
     def request(self, method, url, payload, kind, timeout=120, bulk=False):
@@ -74,27 +72,17 @@ class Sources:
                    if kind == 'SENSOTO search' else '')
         path = self.cache_path(method, url, payload)
         diagnostic = training_sensoto and kind == 'SENSOTO export'
-        if diagnostic and bulk:
-            # Точные параметры для сравнения одного и того же запроса в Colab.
-            diagnostic_path = self.cache / 'sensoto_last_bulk_payload.json'
-            diagnostic_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding='utf-8')
-            print(f'SENSOTO export: параметры общей выгрузки сохранены в {diagnostic_path.resolve()}', flush=True)
         cached = path.exists() and not self.refresh
         if cached:
             body = path.read_bytes()
-            if training_sensoto:
-                print(f'{kind}: из кэша ({details})', flush=True)
         else:
             # Общий запрос при обучении имеет такой же timeout, как в блокноте.
             # Прогноз и резервные короткие запросы сохраняют прежние ограничения.
             attempts = 1 if self.fast or training_sensoto else 3
-            if diagnostic and bulk:
+            if bulk:
                 limit = timeout
             else:
-                limit = (8, min(timeout, 45)) if self.fast or training_sensoto else timeout
-            started = time.monotonic()
-            if training_sensoto:
-                print(f'{kind}: отправлен запрос ({details}), timeout={limit}', flush=True)
+                limit = (8, min(timeout, 120)) if self.fast or training_sensoto else timeout
             for attempt in range(attempts):
                 phase = 'соединение / ожидание заголовков'
                 downloaded = 0
@@ -107,11 +95,6 @@ class Sources:
                     response = requests.request(method, url, **kwargs, timeout=limit)
                     if diagnostic:
                         with response:
-                            print(f'{kind}: заголовки HTTP {response.status_code} за '
-                                  f'{time.monotonic()-started:.1f} с; '
-                                  f'Content-Length={response.headers.get("Content-Length", "не указан")}; '
-                                  f'Content-Type={response.headers.get("Content-Type", "не указан")} '
-                                  f'({details})', flush=True)
                             if response.status_code < 400:
                                 phase = 'чтение архива'
                                 content = bytearray()
@@ -119,13 +102,8 @@ class Sources:
                                     content.extend(chunk)
                                     downloaded = len(content)
                                 body = bytes(content)
-                                print(f'{kind}: архив получен, {downloaded/1024/1024:.2f} МБ '
-                                      f'за {time.monotonic()-started:.1f} с ({details})', flush=True)
                 except requests.exceptions.RequestException as exc:
                     if training_sensoto:
-                        print(f'{kind}: {type(exc).__name__}: {exc!r}; '
-                              f'через {time.monotonic()-started:.1f} с; этап: {phase}; '
-                              f'получено {downloaded} байт ({details})', flush=True)
                         raise RuntimeError(f'{kind}: {type(exc).__name__}: {exc} '
                                            f'(этап: {phase}, получено {downloaded} байт).') from exc
                     if isinstance(exc, requests.exceptions.Timeout):
@@ -135,8 +113,6 @@ class Sources:
                     break
                 self.notify(f'{kind}: временный лимит/сбой API, повтор через 60 секунд.')
                 time.sleep(60)
-            if training_sensoto and not diagnostic:
-                print(f'{kind}: HTTP {response.status_code} за {time.monotonic()-started:.1f} с ({details})', flush=True)
             if (self.fast or training_sensoto) and response.status_code >= 400:
                 raise RuntimeError(f'{kind}: API вернуло HTTP {response.status_code} ({details}).')
             response.raise_for_status()
@@ -153,6 +129,7 @@ class Sources:
             with tempfile.NamedTemporaryFile(dir=self.cache, delete=False) as tmp:
                 tmp.write(body)
             os.replace(tmp.name, path)
+            print(f'{kind}: загружено {len(body)/1024:.2f} КБ', flush=True)
         self.log.append({'источник': kind, 'получено UTC':
                          datetime.fromtimestamp(path.stat().st_mtime, timezone.utc).isoformat(timespec='seconds'),
                          'кэш': cached})
@@ -186,7 +163,6 @@ class Sources:
                         received += 1
                     except Exception as exc:
                         errors.append(str(exc))
-                    print(f'{label}: получено {received}/{total}, ошибок {len(errors)}', flush=True)
             except FuturesTimeout:
                 deadline_reached = True
             finally:
@@ -252,7 +228,8 @@ class Sources:
         hours = int((end-start).days+1)*24
         if hours <= 0 or sensors.empty:
             raise ValueError('Пустой период или список датчиков.')
-        subsets = [sensors.iloc[offset:offset+batch_size]
+
+        subsets = [sensors.iloc[offset:offset + batch_size]
                    for offset in range(0, len(sensors), batch_size)]
 
         # Прогноз запрашиваем небольшими пачками; для обучения разбиение
@@ -287,6 +264,21 @@ class Sources:
                 raise ValueError('Нет пригодных измерений SDS011 (не менее требуемого количества часов в сутки).')
             return daily
 
+        if self.fast:
+            try:
+                payload = make_payload(sensors, start, end)
+
+                raw = self.request(
+                    'POST', EXPORT_URL, payload, 'SENSOTO export',
+                    timeout=120, bulk=True
+                )
+
+                daily = parse_measurements(raw, settings['min_hours'])
+                return finish(daily)
+
+            except Exception:
+                pass
+
         # Сначала один запрос, как в блокноте: все датчики и весь период.
         # Никаких параллельных выгрузок, если этот запрос успешно выполнен.
         if not self.fast:
@@ -296,9 +288,9 @@ class Sources:
                 raw = self.request('POST', EXPORT_URL, payload, 'SENSOTO export',
                                    timeout=300, bulk=True)
                 daily = parse_measurements(raw, settings['min_hours'])
-            except Exception as exc:
-                print(f'SENSOTO: общая выгрузка не выполнена: {exc}. '
-                      'Переходим к резервной загрузке по частям.', flush=True)
+            except Exception:
+                # Если общая выгрузка не удалась, запрашиваем данные по частям.
+                pass
             else:
                 return finish(daily)
 
@@ -413,7 +405,9 @@ def parse_measurements(raw, min_hours):
         selected = []
         for channel,info in channels.items():
             device = devices[channel.rsplit('/',1)[0]]
-            if device['name']=='SDS011' and info['phenomenon']['code']=='concentration_of_pm2_5_in_air':
+            if ('SDS011' in [device.get('name'), device.get('description')]
+                    and info['code'].upper() == 'P2'
+                    and info['phenomenon']['code']=='concentration_of_pm2_5_in_air'):
                 selected.append((channel,device))
         if not selected:
             return pd.DataFrame(columns=DAILY_COLUMNS)
@@ -442,14 +436,9 @@ def parse_measurements(raw, min_hours):
 def aggregate_weather(hourly):
     hourly = hourly.copy()
     hourly['date'] = pd.to_datetime(hourly['time'],utc=True).dt.tz_convert(None).dt.normalize()
-    angle = np.deg2rad(pd.to_numeric(hourly['wind_direction_10m'],errors='coerce'))
-    hourly['wind_sin'] = np.sin(angle)
-    hourly['wind_cos'] = np.cos(angle)
-    hourly = hourly.rename(columns={'temperature_2m':'temperature','relative_humidity_2m':'humidity',
-                                    'pressure_msl':'pressure','wind_speed_10m':'wind_speed'})
+    hourly = hourly.rename(columns={'pressure_msl':'pressure'})
     for column in WEATHER:
         hourly[column] = pd.to_numeric(hourly[column],errors='coerce')
     group = hourly.groupby('date')
-    daily = group[WEATHER[:-1]].mean()
-    daily['precipitation'] = group['precipitation'].sum(min_count=24)
+    daily = group[WEATHER].mean()
     return daily.where(group[WEATHER].count() >= 24).reset_index()

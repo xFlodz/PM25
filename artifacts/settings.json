@@ -1,23 +1,88 @@
 {
-  "model": "Random Forest",
+  "model": "Gradient Boosting",
   "features": [
     "pm25",
     "latitude",
     "longitude",
-    "temperature",
-    "humidity",
     "pressure",
-    "wind_speed",
-    "wind_sin",
-    "wind_cos",
-    "precipitation",
-    "neighbor_mean",
-    "neighbor_count"
+    "wind_speed_100m",
+    "shortwave_radiation",
+    "cloud_cover_low",
+    "soil_moisture_0_to_7cm"
   ],
   "lookback": 7,
+  "dynamic_features": [
+    "pm25",
+    "pressure",
+    "wind_speed_100m",
+    "shortwave_radiation",
+    "cloud_cover_low",
+    "soil_moisture_0_to_7cm"
+  ],
+  "static_features": [
+    "latitude",
+    "longitude"
+  ],
+  "flat_columns": [
+    "pm25_lag7",
+    "pressure_lag7",
+    "wind_speed_100m_lag7",
+    "shortwave_radiation_lag7",
+    "cloud_cover_low_lag7",
+    "soil_moisture_0_to_7cm_lag7",
+    "pm25_lag6",
+    "pressure_lag6",
+    "wind_speed_100m_lag6",
+    "shortwave_radiation_lag6",
+    "cloud_cover_low_lag6",
+    "soil_moisture_0_to_7cm_lag6",
+    "pm25_lag5",
+    "pressure_lag5",
+    "wind_speed_100m_lag5",
+    "shortwave_radiation_lag5",
+    "cloud_cover_low_lag5",
+    "soil_moisture_0_to_7cm_lag5",
+    "pm25_lag4",
+    "pressure_lag4",
+    "wind_speed_100m_lag4",
+    "shortwave_radiation_lag4",
+    "cloud_cover_low_lag4",
+    "soil_moisture_0_to_7cm_lag4",
+    "pm25_lag3",
+    "pressure_lag3",
+    "wind_speed_100m_lag3",
+    "shortwave_radiation_lag3",
+    "cloud_cover_low_lag3",
+    "soil_moisture_0_to_7cm_lag3",
+    "pm25_lag2",
+    "pressure_lag2",
+    "wind_speed_100m_lag2",
+    "shortwave_radiation_lag2",
+    "cloud_cover_low_lag2",
+    "soil_moisture_0_to_7cm_lag2",
+    "pm25_lag1",
+    "pressure_lag1",
+    "wind_speed_100m_lag1",
+    "shortwave_radiation_lag1",
+    "cloud_cover_low_lag1",
+    "soil_moisture_0_to_7cm_lag1",
+    "latitude",
+    "longitude",
+    "pm25_mean_7"
+  ],
+  "fill_values": {
+    "pm25": 4.7208333015441895,
+    "latitude": 55.715423583984375,
+    "longitude": 37.66824722290039,
+    "pressure": 1015.75,
+    "wind_speed_100m": 5.68583345413208,
+    "shortwave_radiation": 90.70833587646484,
+    "cloud_cover_low": 39.29166793823242,
+    "soil_moisture_0_to_7cm": 0.3465416729450226
+  },
   "pm25_lower_limit": 0.0,
-  "pm25_upper_limit": 36.14929166666667,
-  "neighbor_fill": 4.773671627044678,
+  "pm25_upper_limit": 35.390312500000135,
+  "ratio_min_denominator": 0.1,
   "neighbor_k": 3,
   "idw_radius_m": 15000,
   "idw_power": 2,
@@ -30,9 +95,67 @@
   "crs_metric": "EPSG:32637",
   "start": "2022-01-01",
   "end": "2026-11-30",
+  "valid_start": "2025-01-01",
   "test_start": "2026-01-01",
   "weather_model": "era5",
   "weather_grid_step_deg": 0.25,
+  "weather_groups": {
+    "temperature_2m": [
+      "temperature"
+    ],
+    "relative_humidity_2m": [
+      "humidity"
+    ],
+    "pressure_msl": [
+      "pressure"
+    ],
+    "wind_speed_10m": [
+      "wind_speed"
+    ],
+    "wind_direction_10m": [
+      "wind_sin",
+      "wind_cos"
+    ],
+    "precipitation": [
+      "precipitation"
+    ],
+    "boundary_layer_height": [
+      "boundary_layer_height"
+    ],
+    "wind_speed_100m": [
+      "wind_speed_100m"
+    ],
+    "wind_direction_100m": [
+      "wind_sin_100m",
+      "wind_cos_100m"
+    ],
+    "dew_point_2m": [
+      "dew_point_2m"
+    ],
+    "shortwave_radiation": [
+      "shortwave_radiation"
+    ],
+    "cloud_cover": [
+      "cloud_cover"
+    ],
+    "cloud_cover_low": [
+      "cloud_cover_low"
+    ],
+    "rain": [
+      "rain"
+    ],
+    "snowfall": [
+      "snowfall"
+    ],
+    "soil_moisture_0_to_7cm": [
+      "soil_moisture_0_to_7cm"
+    ],
+    "soil_temperature_0_to_7cm": [
+      "soil_temperature_0_to_7cm"
+    ]
+  },
   "export_interpolator": "LINEAR",
-  "min_hours": 18
+  "min_hours": 18,
+  "weekday_type": "target_date_UTC_one_hot",
+  "version": "modernized_v5"
 }

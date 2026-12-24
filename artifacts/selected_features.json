@@ -1,0 +1,178 @@
+{
+  "base": [
+    "pm25",
+    "latitude",
+    "longitude"
+  ],
+  "available_weather": {
+    "temperature_2m": [
+      "temperature"
+    ],
+    "relative_humidity_2m": [
+      "humidity"
+    ],
+    "pressure_msl": [
+      "pressure"
+    ],
+    "wind_speed_10m": [
+      "wind_speed"
+    ],
+    "wind_direction_10m": [
+      "wind_sin",
+      "wind_cos"
+    ],
+    "precipitation": [
+      "precipitation"
+    ],
+    "boundary_layer_height": [
+      "boundary_layer_height"
+    ],
+    "wind_speed_100m": [
+      "wind_speed_100m"
+    ],
+    "wind_direction_100m": [
+      "wind_sin_100m",
+      "wind_cos_100m"
+    ],
+    "dew_point_2m": [
+      "dew_point_2m"
+    ],
+    "shortwave_radiation": [
+      "shortwave_radiation"
+    ],
+    "cloud_cover": [
+      "cloud_cover"
+    ],
+    "cloud_cover_low": [
+      "cloud_cover_low"
+    ],
+    "rain": [
+      "rain"
+    ],
+    "snowfall": [
+      "snowfall"
+    ],
+    "soil_moisture_0_to_7cm": [
+      "soil_moisture_0_to_7cm"
+    ],
+    "soil_temperature_0_to_7cm": [
+      "soil_temperature_0_to_7cm"
+    ]
+  },
+  "available_extra": {
+    "pm10_pm25_ratio": [
+      "pm10_pm25_ratio"
+    ],
+    "weekday": [
+      "weekday_0",
+      "weekday_1",
+      "weekday_2",
+      "weekday_3",
+      "weekday_4",
+      "weekday_5",
+      "weekday_6"
+    ],
+    "neighbors": [
+      "neighbor_mean",
+      "neighbor_count"
+    ]
+  },
+  "unavailable_weather_probe": [],
+  "selected_weather": [
+    "pressure_msl",
+    "wind_speed_100m",
+    "soil_moisture_0_to_7cm",
+    "cloud_cover_low",
+    "shortwave_radiation"
+  ],
+  "selected_extra": [],
+  "final_groups": [
+    "base",
+    "pressure_msl",
+    "wind_speed_100m",
+    "soil_moisture_0_to_7cm",
+    "cloud_cover_low",
+    "shortwave_radiation"
+  ],
+  "features": [
+    "pm25",
+    "latitude",
+    "longitude",
+    "pressure",
+    "wind_speed_100m",
+    "shortwave_radiation",
+    "cloud_cover_low",
+    "soil_moisture_0_to_7cm"
+  ],
+  "configurations": {
+    "base": [],
+    "all_weather": [
+      "temperature_2m",
+      "relative_humidity_2m",
+      "pressure_msl",
+      "wind_speed_10m",
+      "wind_direction_10m",
+      "precipitation",
+      "boundary_layer_height",
+      "wind_speed_100m",
+      "wind_direction_100m",
+      "dew_point_2m",
+      "shortwave_radiation",
+      "cloud_cover",
+      "cloud_cover_low",
+      "rain",
+      "snowfall",
+      "soil_moisture_0_to_7cm",
+      "soil_temperature_0_to_7cm"
+    ],
+    "selected_weather": [
+      "pressure_msl",
+      "wind_speed_100m",
+      "soil_moisture_0_to_7cm",
+      "cloud_cover_low",
+      "shortwave_radiation"
+    ],
+    "all_features": [
+      "temperature_2m",
+      "relative_humidity_2m",
+      "pressure_msl",
+      "wind_speed_10m",
+      "wind_direction_10m",
+      "precipitation",
+      "boundary_layer_height",
+      "wind_speed_100m",
+      "wind_direction_100m",
+      "dew_point_2m",
+      "shortwave_radiation",
+      "cloud_cover",
+      "cloud_cover_low",
+      "rain",
+      "snowfall",
+      "soil_moisture_0_to_7cm",
+      "soil_temperature_0_to_7cm",
+      "pm10_pm25_ratio",
+      "weekday",
+      "neighbors"
+    ],
+    "selected_features": [
+      "pressure_msl",
+      "wind_speed_100m",
+      "soil_moisture_0_to_7cm",
+      "cloud_cover_low",
+      "shortwave_radiation"
+    ]
+  },
+  "min_gain_percent": 0,
+  "models": [
+    "Random Forest",
+    "Gradient Boosting",
+    "LSTM"
+  ],
+  "best_model": "Gradient Boosting",
+  "start": "2022-01-01",
+  "end": "2026-11-30",
+  "valid_start": "2025-01-01",
+  "test_start": "2026-01-01",
+  "seed": 42,
+  "lookback": 7
+}

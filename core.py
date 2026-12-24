@@ -1,4 +1,4 @@
-"""Предобработка и модели как в PM2_5(1).ipynb."""
+"""Предобработка и модели как в Прогноз_PM25.ipynb."""
 from pathlib import Path
 import json
 import numpy as np
@@ -10,12 +10,18 @@ from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 from sklearn.preprocessing import StandardScaler
 
 BASE = ['pm25', 'latitude', 'longitude']
-WEATHER_RAW = ['temperature_2m', 'relative_humidity_2m', 'pressure_msl',
-               'wind_speed_10m', 'wind_direction_10m', 'precipitation']
-WEATHER = ['temperature', 'humidity', 'pressure', 'wind_speed',
-           'wind_sin', 'wind_cos', 'precipitation']
-SPATIAL = ['neighbor_mean', 'neighbor_count']
-FEATURES = BASE + WEATHER + SPATIAL
+WEATHER_GROUPS = {
+    'pressure_msl': ['pressure'],
+    'wind_speed_100m': ['wind_speed_100m'],
+    'shortwave_radiation': ['shortwave_radiation'],
+    'cloud_cover_low': ['cloud_cover_low'],
+    'soil_moisture_0_to_7cm': ['soil_moisture_0_to_7cm']
+}
+WEATHER_RAW = list(WEATHER_GROUPS)
+WEATHER = [column for columns in WEATHER_GROUPS.values() for column in columns]
+FEATURES = BASE + WEATHER
+STATIC = ['latitude', 'longitude']
+DYNAMIC = [name for name in FEATURES if name not in STATIC]
 MODELS = ['Random Forest', 'Gradient Boosting', 'LSTM']
 DEFAULT_BOUNDS = [55.5, 56.0, 37.5, 38.4]  # SOUTH, NORTH, WEST, EAST
 
@@ -25,6 +31,8 @@ def defaults(bounds=DEFAULT_BOUNDS):
     zone = min(60, max(1, int(((west + east) / 2 + 180) // 6) + 1))
     epsg = (32600 if (south + north) / 2 >= 0 else 32700) + zone
     return dict(features=FEATURES.copy(), lookback=7, min_hours=18,
+                dynamic_features=DYNAMIC.copy(), static_features=STATIC.copy(),
+                flat_columns=flat_columns(), weather_groups=WEATHER_GROUPS,
                 min_train_days=90, neighbor_k=3, idw_radius_m=15000,
                 idw_power=2, bounds=list(bounds), crs_metric=f'EPSG:{epsg}',
                 weather_model='era5', weather_grid_step_deg=0.25,
@@ -115,7 +123,7 @@ def make_windows(data, settings):
                 for lag in range(lookback, 0, -1)]
         windows = np.stack(lags, axis=1)
         target = group['pm25_actual'].to_numpy(dtype='float32')
-        mask = np.isfinite(target) & np.isfinite(windows[:, :, :len(BASE + WEATHER)]).all(axis=(1, 2))
+        mask = np.isfinite(target) & np.isfinite(windows).all(axis=(1, 2))
         X.append(windows[mask])
         y.append(target[mask])
         meta.append(group.loc[mask, ['sensor_id', 'date']])
@@ -132,7 +140,7 @@ def forecast_windows(panel, target_day, settings):
     for _, group in panel.groupby('sensor_id'):
         last = group.set_index('date').reindex(days)
         arr = last[FEATURES].to_numpy(dtype='float32')
-        if not np.isfinite(arr[:, :len(BASE + WEATHER)]).all():
+        if not np.isfinite(arr).all():
             continue
         row = group.iloc[0]
         X.append(arr)
@@ -143,19 +151,17 @@ def forecast_windows(panel, target_day, settings):
     return np.asarray(X, dtype='float32'), pd.DataFrame(rows)
 
 
-def fill_neighbors(X, settings):
-    X = X.copy()
-    idx = FEATURES.index('neighbor_mean')
-    X[:, :, idx] = np.where(np.isnan(X[:, :, idx]), settings['neighbor_fill'], X[:, :, idx])
-    if not np.isfinite(X).all():
-        raise ValueError('Во входных признаках остались пропуски или бесконечные значения.')
-    return X
-
-
 def flat_features(windows):
-    flat = windows.reshape(len(windows), -1)
+    dynamic = [FEATURES.index(name) for name in DYNAMIC]
+    static = [FEATURES.index(name) for name in STATIC]
+    flat = windows[:, :, dynamic].reshape(len(windows), -1)
     mean_7 = windows[:, :, FEATURES.index('pm25')].mean(axis=1)
-    return np.column_stack([flat, mean_7])
+    return np.column_stack([flat, windows[:, -1, static], mean_7])
+
+
+def flat_columns(lookback=7):
+    columns = [f'{name}_lag{lag}' for lag in range(lookback, 0, -1) for name in DYNAMIC]
+    return columns + STATIC + ['pm25_mean_7']
 
 
 def metrics(actual, prediction):
@@ -164,9 +170,10 @@ def metrics(actual, prediction):
             'R²': r2_score(actual, prediction) if len(actual) >= 2 else np.nan}
 
 
-def predict_windows(bundle, X, already_filled=False):
+def predict_windows(bundle, X):
     settings = bundle['settings']
-    X = X if already_filled else fill_neighbors(X, settings)
+    if not np.isfinite(X).all():
+        raise ValueError('Во входных признаках остались пропуски или бесконечные значения.')
     if settings['model'] == 'Naive':
         return np.maximum(X[:, -1, FEATURES.index('pm25')], 0)
     if settings['model'] == 'LSTM':
@@ -190,12 +197,10 @@ def train_selected(data, locations, settings, name, valid_start, test_start, see
         split: {'windows': int(mask.sum()), 'days': int(dates[mask].nunique())}
         for split, mask in [('train', train), ('validation', val), ('test', test)]
     }
-    fill = np.nanmedian(X[train, :, FEATURES.index('neighbor_mean')])
-    if not np.isfinite(fill):
-        raise ValueError('В train нет пригодных пространственных признаков соседей.')
-    settings.update(model=name, neighbor_fill=float(fill), validation_start=str(valid_start),
-                    test_start=str(test_start), seed=int(seed))
-    X = fill_neighbors(X, settings)
+    settings.update(model=name, validation_start=str(valid_start), valid_start=str(valid_start),
+                    test_start=str(test_start), seed=int(seed),
+                    fill_values={name: float(np.median(X[train, :, i]))
+                                 for i, name in enumerate(FEATURES)})
     bundle = dict(settings=settings.copy(), locations=locations.copy())
     notify(f'Окна: train {train.sum()}, validation {val.sum()}, test {test.sum()}. Обучение {name}…')
     if name == 'LSTM':
@@ -222,7 +227,7 @@ def train_selected(data, locations, settings, name, valid_start, test_start, see
     naive = X[:, -1, FEATURES.index('pm25')]
     results = {}
     for split, mask in [('validation', val), ('test', test)]:
-        pred = predict_windows(bundle, X[mask], already_filled=True)
+        pred = predict_windows(bundle, X[mask])
         results[split] = pd.DataFrame({name: metrics(y[mask], pred),
                                       'Naive': metrics(y[mask], naive[mask])}).T
         if split == 'test':
@@ -267,7 +272,9 @@ def load_bundle(path):
     path = Path(path)
     settings = json.loads((path / 'settings.json').read_text(encoding='utf-8'))
     if settings['features'] != FEATURES or settings['lookback'] != 7:
-        raise ValueError('Ожидаются 7 суток и 12 признаков финального ноутбука. Перезапустите ноутбук и сохраните модель заново.')
+        raise ValueError('Ожидаются 7 суток и 8 признаков нового ноутбука. Используйте новые артефакты.')
+    if settings.get('flat_columns') != flat_columns():
+        raise ValueError('Порядок входных столбцов модели не соответствует новому ноутбуку.')
     locations = pd.read_csv(path / 'sensors_used.csv', dtype={'sensor_id': str})
     bundle = dict(settings=settings, locations=locations, path=path)
     if settings['model'] == 'LSTM':
@@ -276,7 +283,7 @@ def load_bundle(path):
         bundle['scalers'] = joblib.load(path / 'scalers.joblib')
     elif settings['model'] != 'Naive':
         bundle['model'] = joblib.load(path / 'model.joblib')
-        if getattr(bundle['model'], 'n_features_in_', 85) != 85:
+        if bundle['model'].n_features_in_ != len(flat_columns()):
             raise ValueError('Сохранённая модель ожидает другой набор признаков. Повторно выполните ноутбук.')
     for key, filename in [('reference','test_predictions.csv'),('validation_metrics','validation_metrics.csv'),('test_metrics','test_metrics.csv')]:
         if (path / filename).exists():

@@ -140,12 +140,12 @@ def model_labels(paths):
     labels = {}
     primary = ARTIFACTS.resolve()
     for path in paths:
-        if path == primary:
-            labels[path] = 'Базовая модель'
-            continue
         try:
             settings = json.loads((path / 'settings.json').read_text(encoding='utf-8'))
-            labels[path] = settings.get('display_name') or f"{settings['model']} · {path.name}"
+            if path == primary:
+                labels[path] = f"Базовая модель ({settings['model']})"
+            else:
+                labels[path] = settings.get('display_name') or f"{settings['model']} - {path.name}"
         except (OSError, ValueError, KeyError):
             labels[path] = path.name
     return labels
@@ -161,7 +161,7 @@ def bundle_for(path):
     return cached_bundle(str(path),stamp)
 
 
-def get_forecast(bundle, day):
+def get_forecast(bundle, day, status_slot):
     s = bundle['settings']
     locations = bundle['locations']
     day = pd.Timestamp(day)
@@ -170,7 +170,9 @@ def get_forecast(bundle, day):
     end = (day - pd.Timedelta(days=1)).date()
 
     client = Sources(CACHE, fast=True)
+    status_slot.info('Получаем данные SENSOTO...')
     raw = client.measurements(locations, history_start, end, s)
+    status_slot.info('Получаем данные Open-Meteo...')
     weather = client.weather(locations, input_start, end, s)
     panel = prepare_panel(raw, locations, weather, history_start, end, s)
     X, points = forecast_windows(panel, day, s)
@@ -196,7 +198,7 @@ def metric_table(frame):
 
 def show_forecast(points, settings, day, archived=False):
     source = 'Прогноз' if archived else 'Прогноз'
-    st.caption(f'{source} · {day:%d.%m.%Y} · {len(points)} датчиков')
+    st.caption(f'{source} - {day:%d.%m.%Y} - {len(points)} датчиков')
     m, grid = forecast_map(points, settings, day, .60)
     render_forecast_map(m, height=640)
     if not grid.pm25.notna().any():
@@ -254,11 +256,20 @@ def forecast_page():
                 show_forecast(archive, settings, day, archived=True)
             st.session_state['forecast_result'] = (str(path), str(day), archive, True, None)
         try:
-            points, warnings = get_forecast(bundle, day)
+            points, warnings = get_forecast(bundle, day, status_slot)
+
             with map_slot.container():
                 show_forecast(points, settings, day)
-            warning = ('Прогноз построен по доступным данным. ' + ' '.join(warnings)) if warnings else None
-            st.session_state['forecast_result'] = (str(path), str(day), points, False, warning)
+
+            warning = (
+                'Прогноз построен по доступным данным. ' + ' '.join(warnings)
+                if warnings else None
+            )
+
+            st.session_state['forecast_result'] = (
+                str(path), str(day), points, False, warning
+            )
+
             if warning:
                 status_slot.warning(warning)
             else:
@@ -419,7 +430,7 @@ def training_page():
             warnings = bundle['settings'].get('sensoto_download_warnings', [])
             if warnings:
                 counts = bundle['settings'].get('sample_counts', {})
-                coverage = ' · '.join(f'{split}: {count["windows"]} окон за {count["days"]} суток'
+                coverage = ' - '.join(f'{split}: {count["windows"]} окон за {count["days"]} суток'
                                       for split, count in counts.items())
                 st.warning('Обучение выполнено по успешно полученным измерениям. '
                            'Неудачные выгрузки оставлены пропусками. ' + ' '.join(warnings) +
